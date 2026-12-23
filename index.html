@@ -115,7 +115,7 @@ th{font-size:13px;color:var(--sub)}
   <div class="hero"><div class="wrap">
     <button id="adminLink" class="sm">관리자 모드</button>
     <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#f4b81c" d="M24 4a4 4 0 0 0-4 4c-6 2-9 7-9 14 0 8-2 11-5 14h36c-3-3-5-6-5-14 0-7-3-12-9-14a4 4 0 0 0-4-4z"/><path fill="#ffe08a" d="M17 14c-2 2-3 5-3 9 0 3 0 5-1 8h3c1-6 0-12 3-17z"/><circle cx="24" cy="40" r="4.5" fill="#f4b81c"/></svg>
-    <h1>2026학년 창신 골든벨 예선</h1><p>40문제 · 45분 · 100점 만점</p>
+    <h1>2026학년 창신 골든벨 예선</h1><p>40문제 · 40분 · 100점 만점</p>
   </div></div>
   <div class="wrap">
     <div class="card" id="resumeBox" hidden>
@@ -130,10 +130,10 @@ th{font-size:13px;color:var(--sub)}
     </form>
     <div class="card" style="margin-top:0">
       <ul class="rules">
-        <li><b>시작하기를 누르는 순간부터 45분</b>입니다. 창을 닫거나 새로고침해도 시간은 계속 갑니다.</li>
-        <li>45분이 지나면 그때까지 쓴 답안이 <b>자동으로 제출</b>됩니다.</li>
+        <li><b>시작하기를 누르는 순간부터 40분</b>입니다. 창을 닫거나 새로고침해도 시간은 계속 갑니다.</li>
+        <li>40분이 지나면 그때까지 쓴 답안이 <b>자동으로 제출</b>됩니다.</li>
         <li><b>한 번호로 한 번만</b> 응시할 수 있습니다. 학년·반·번호를 정확히 고르세요.</li>
-        <li><b>시험 중에 다른 탭이나 앱으로 이동하면 기록</b>되어 선생님께 전달되고, <b>5번이 되면 자동으로 제출</b>됩니다. 화면을 끄는 것도 포함됩니다.</li>
+        <li><b>시험 중에 다른 탭이나 앱으로 이동하면 기록</b>되어 선생님께 전달되고, <b>3번이 되면 자동으로 제출</b>됩니다. 화면을 끄는 것도 포함됩니다.</li>
         <li>한 화면에 한 문제씩 나옵니다. 이전 문제나 문제 번호를 눌러 언제든 돌아갈 수 있습니다.</li>
         <li>답안은 입력하는 대로 이 기기에 남고, <b>중간 저장</b>을 누르면 서버에 저장됩니다.</li>
         <li>답안과 학년·반·번호·이름은 <b>최종 제출 전까지</b> 고칠 수 있습니다.</li>
@@ -227,9 +227,9 @@ const firebaseConfig = {
 const ADMIN_EMAIL = "csms10@changshin.ms.kr"; // 관리자 구글 계정. 보안 규칙의 주소와 같아야 합니다
 const CLASS_MAX = 15, NUMBER_MAX = 50;
 const POINT = 2.5, TOP_N = 10;
-const LIMIT_MS = 45 * 60 * 1000;  // 제한 시간 (바꾸면 보안 규칙의 50분도 함께 바꾸세요)
+const LIMIT_MS = 40 * 60 * 1000;  // 제한 시간 (바꾸면 보안 규칙의 45분도 함께 바꾸세요)
 const GRACE_MS = 5 * 60 * 1000;   // 통신 지연에 대비해 서버가 자동 제출을 더 받아 주는 시간
-const MAX_OUT = 5;                // 화면을 이 횟수만큼 벗어나면 자동 제출
+const MAX_OUT = 3;                // 화면을 이 횟수만큼 벗어나면 자동 제출
 const AUTO_SAVE_MS = 2 * 60 * 1000; // 바뀐 답안이 있을 때만 2분마다 서버에 자동 저장
 // [번호, 난이도, 과목, 유형, 문제]  ※ 정답은 이 파일에 없습니다 (관리자만 읽는 Firestore 문서에 보관)
 const Q = [
@@ -478,7 +478,7 @@ function paint(msg, warn) {
 $("#editInfo").disabled = over; fsBtn(); if (lock && document.fullscreenElement) document.exitFullscreen().catch(() => { });
    $("#timer").hidden = lock;
   if (lock) {
-    $("#doneTitle").textContent = S.submitted ? (S.outs >= MAX_OUT ? `화면을 ${S.outs}번 벗어나 자동 제출되었습니다` : "최종 제출되었습니다") : "45분이 지나 제출 처리되었습니다";
+    $("#doneTitle").textContent = S.submitted ? (S.outs >= MAX_OUT ? `화면을 ${S.outs}번 벗어나 자동 제출되었습니다` : "최종 제출되었습니다") : "40분이 지나 제출 처리되었습니다";
     $("#doneText").textContent = `${label(S.info)} · ${Q.length}문제 중 ${n}문제 작성${S.submitted ? "" : " (서버에 마지막으로 저장된 답안)"}. 수고했습니다! 결과는 선생님이 안내합니다.`;
   }
   $("#barIn").style.width = n / Q.length * 100 + "%";
@@ -554,7 +554,7 @@ function tick() {
   if (ms > 0 && !out) return;
   if (!over) {
     over = true; nextTry = Date.now() + Math.random() * 3000; // 한꺼번에 몰리지 않게 분산
-    $$("dialog[open]").forEach(d => d.close("")); paint(out ? `화면을 ${S.outs}번 벗어나 자동으로 제출하는 중입니다…` : "45분이 지났습니다. 자동으로 제출하는 중입니다…");
+    $$("dialog[open]").forEach(d => d.close("")); paint(out ? `화면을 ${S.outs}번 벗어나 자동으로 제출하는 중입니다…` : "40분이 지났습니다. 자동으로 제출하는 중입니다…");
   }
   if (!busy && Date.now() >= nextTry) { nextTry = Date.now() + 10000; send(true); }
 }
