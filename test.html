@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>동시 접속 테스트 - 창신 골든벨</title>
+<style>
+:root{--ink:#17233f;--sub:#5a6681;--line:#cfd7e6;--bg:#e9eef6;--board:#fff;--pen:#1f4fbf;--gold:#f4b81c;--gold-d:#8a5f00;--ok:#1d7a4b;--bad:#b3261e}
+*{box-sizing:border-box}
+html{scroll-padding:120px 0 110px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Pretendard,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1.5px solid var(--ink);background:#fff;border-radius:10px;padding:10px 16px;font-weight:700;min-height:46px}
+button.pri{background:var(--ink);color:#fff}
+button.gold{background:var(--gold);border-color:var(--gold)}
+button.sm{min-height:36px;padding:4px 12px;font-size:14px;border-width:1px}
+button.danger{color:var(--bad);border-color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+input:not([type=radio]):not([type=checkbox]):not([type=file]),select{width:100%;min-height:48px;padding:8px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+label>span{display:block;font-size:14px;font-weight:700;margin-bottom:4px}
+.wrap{width:100%;max-width:760px;margin:0 auto;padding:0 16px}
+.card{background:var(--board);border-radius:16px;padding:22px}
+.muted{color:var(--sub);font-size:14px}
+.err{color:var(--bad);font-weight:700;font-size:15px;min-height:1.6em}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+/* 시작 화면 */
+.hero{background:var(--ink);color:#fff;padding:44px 0 96px;text-align:center}
+.hero svg{width:72px;height:72px}
+.hero h1{font-size:clamp(26px,6.4vw,40px);line-height:1.25;letter-spacing:-.02em;margin-top:10px}
+.hero p{color:#c9d4ec;margin-top:8px}
+#start .card{margin-top:-64px;margin-bottom:16px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.rules{padding-left:20px;margin:0}
+.rules li{margin:4px 0}
+/* 응시 화면 */
+.top{position:sticky;top:0;z-index:5;background:var(--ink);color:#fff;padding:10px 0}
+.top .row{justify-content:space-between;flex-wrap:nowrap}
+.top b{display:block;line-height:1.35}
+.top small{color:#c9d4ec}
+.top button{background:none;color:#fff;border-color:#7f8fb5;flex:none}
+#timer{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--gold);margin-left:auto;white-space:nowrap}
+#timer.low{background:#fff;color:var(--bad);border-radius:8px;padding:2px 8px}
+.bar{height:6px;background:#33426a;border-radius:3px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--gold);transition:width .2s}
+.nums{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:6px;margin:16px 0}
+.nums a{display:grid;place-items:center;height:38px;border-radius:8px;background:#fff;color:var(--sub);text-decoration:none;font-weight:700;font-variant-numeric:tabular-nums}
+.nums a.on{background:var(--gold);color:var(--ink)}
+.q{background:var(--board);border:0;border-radius:16px;padding:20px;margin:0 0 14px;min-width:0}
+.q legend{float:left;width:100%;padding:0;margin-bottom:12px;font-size:18px;font-weight:600}
+.q legend small{display:block;font-size:14px;color:var(--gold-d);font-weight:700}
+.q>*{clear:both}
+.q input[type=text]{font-size:20px;font-weight:700;color:var(--pen);border-width:2px}
+.q input[type=text]:not(:placeholder-shown){border-color:var(--pen)}
+.ox{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ox label{position:relative;display:block}
+.ox input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.ox b{display:grid;place-items:center;height:72px;border:2px solid var(--line);border-radius:12px;font-size:32px;color:var(--sub)}
+.ox input:checked+b{border-color:var(--pen);background:#e5edff;color:var(--pen)}
+.ox input:focus-visible+b{outline:3px solid var(--gold);outline-offset:2px}
+#exam{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+.foot{margin-top:auto}
+#qs{margin-top:16px}
+#exam{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#exam input{-webkit-user-select:text;user-select:text}
+#fs{width:100%;margin-top:10px}
+#warnDlg{border-top:8px solid var(--bad)}
+.q legend{font-size:20px}
+.q legend small{margin-bottom:6px}
+.pager{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pager button{min-height:54px;font-size:17px}
+.nums a[aria-current]{outline:3px solid var(--ink);outline-offset:-3px}
+.foot{position:sticky;bottom:0;z-index:5;background:#fff;border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+.foot .row{flex-wrap:nowrap}
+.foot button{flex:1}
+#status{font-size:13px;color:var(--sub);text-align:center;margin-bottom:6px}
+#status.warn{color:var(--bad);font-weight:700}
+.locked .foot,.locked #editInfo{display:none}
+.locked .q input{pointer-events:none}
+#qs legend:focus{outline:none}
+.done{border-left:0;background:#fff7dc;margin:16px 0}
+.code{font-weight:800;letter-spacing:.06em;font-variant-numeric:tabular-nums;white-space:nowrap}
+dialog{border:0;border-radius:16px;padding:22px;width:min(440px,calc(100vw - 32px));color:inherit}
+dialog::backdrop{background:rgba(15,24,48,.6)}
+dialog h2{font-size:20px;margin-bottom:10px}
+dialog .row{margin-top:16px;justify-content:flex-end}
+#adminLink{display:block;margin:-28px 0 12px auto;background:none;color:#fff;border-color:#7f8fb5}
+/* 관리자 */
+#admin .wrap{max-width:1280px;padding-top:16px;padding-bottom:40px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:16px 0}
+.tabs button[aria-selected=true]{background:var(--ink);color:#fff}
+.stats{display:flex;gap:28px;flex-wrap:wrap;margin-bottom:4px}
+.stats b{display:block;font-size:26px;line-height:1.2;font-variant-numeric:tabular-nums}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.w{white-space:normal;min-width:220px}
+th{font-size:13px;color:var(--sub)}
+.cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:14px}
+.cls h3{font-size:19px;margin-bottom:6px}
+.tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;background:#e6eaf3;white-space:nowrap}
+.tag.g{background:#d9f0e3;color:var(--ok)}.tag.r{background:#fbe1df;color:var(--bad)}
+.notice{background:#fff7dc;border-radius:12px;padding:14px 16px;margin:14px 0}
+#toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;z-index:20;max-width:90vw}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media print{.top,.tabs,.noprint,#toast{display:none!important}body{background:#fff}.card{break-inside:avoid;padding:8px 0}}
+</style>
+</head>
+<body>
+
+<main id="start" hidden>
+  <div class="hero"><div class="wrap">
+    <button id="adminLink" class="sm">관리자 모드</button>
+    <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#f4b81c" d="M24 4a4 4 0 0 0-4 4c-6 2-9 7-9 14 0 8-2 11-5 14h36c-3-3-5-6-5-14 0-7-3-12-9-14a4 4 0 0 0-4-4z"/><path fill="#ffe08a" d="M17 14c-2 2-3 5-3 9 0 3 0 5-1 8h3c1-6 0-12 3-17z"/><circle cx="24" cy="40" r="4.5" fill="#f4b81c"/></svg>
+    <h1>동시 접속 테스트</h1><p>실제 시험이 아닙니다 · 연습 칸 40개 · 40분</p>
+  </div></div>
+  <div class="wrap">
+    <div class="card" id="resumeBox" hidden>
+      <h2 style="font-size:20px">작성 중인 답안이 있습니다</h2>
+      <p id="resumeText" style="margin:6px 0 14px"></p>
+      <div class="row"><button class="pri" id="resumeGo">이어서 풀기</button><button id="resumeNew">다른 학생이에요</button></div>
+    </div>
+    <form class="card" id="startForm" novalidate>
+      <div class="infoFields"></div>
+      <p class="err" id="startErr" role="alert"></p>
+      <button class="gold" style="width:100%;font-size:18px" id="startBtn">시작하기</button>
+    </form>
+    <div class="card" style="margin-top:0">
+      <ul class="rules">
+        <li><b>시작하기를 누르는 순간부터 40분</b>입니다. 창을 닫거나 새로고침해도 시간은 계속 갑니다.</li>
+        <li>40분이 지나면 그때까지 쓴 답안이 <b>자동으로 제출</b>됩니다.</li>
+        <li><b>한 번호로 한 번만</b> 응시할 수 있습니다. 학년·반·번호를 정확히 고르세요.</li>
+        <li><b>시험 중에 다른 탭이나 앱으로 이동하면 기록</b>되어 선생님께 전달되고, <b>3번이 되면 자동으로 제출</b>됩니다. 화면을 끄는 것도 포함됩니다.</li>
+        <li>한 화면에 한 문제씩 나옵니다. 이전 문제나 문제 번호를 눌러 언제든 돌아갈 수 있습니다.</li>
+        <li>답안은 입력하는 대로 이 기기에 남고, <b>중간 저장</b>을 누르면 서버에 저장됩니다.</li>
+        <li>답안과 학년·반·번호·이름은 <b>최종 제출 전까지</b> 고칠 수 있습니다.</li>
+        <li><b>최종 제출</b>을 누르면 더 이상 고칠 수 없습니다.</li>
+      </ul>
+      <form id="codeForm" class="row" style="margin-top:16px;flex-wrap:nowrap" novalidate>
+        <input id="codeIn" aria-label="응시 코드" placeholder="응시 코드로 이어 풀기" autocomplete="off" autocapitalize="characters" maxlength="14">
+        <button style="flex:none">불러오기</button>
+      </form>
+      <p class="err" id="codeErr" role="alert"></p>
+    </div>
+  </div>
+</main>
+
+<main id="exam" hidden>
+  <div class="top"><div class="wrap">
+    <div class="row"><div><b id="who"></b><small>응시 코드 <span class="code" id="code"></span></small></div>
+      <span id="timer" role="timer" aria-label="남은 시간"></span><button class="sm" id="editInfo">정보 수정</button></div>
+    <div class="bar"><i id="barIn"></i></div>
+  </div></div>
+  <div class="wrap">
+    <div class="card done" id="doneBox" hidden>
+      <h2 id="doneTitle"></h2><p id="doneText" style="margin:6px 0 14px"></p>
+      <button class="pri" id="nextStudent">처음 화면으로</button>
+    </div>
+    <div id="qs"></div>
+    <div class="pager"><button id="prev">← 이전 문제</button><button class="pri" id="next">다음 문제 →</button></div>
+    <button class="sm" id="fs" hidden>전체 화면으로 보기</button>
+    <nav class="nums" id="nums" aria-label="문제 번호"></nav>
+  </div>
+  <div class="foot"><div class="wrap">
+    <div id="status" role="status"></div>
+    <div class="row"><button id="saveBtn">중간 저장</button><button class="gold" id="submitBtn">최종 제출</button></div>
+  </div></div>
+</main>
+
+<main id="admin" hidden>
+  <div class="top"><div class="wrap" style="padding-top:0;padding-bottom:0"><div class="row"><b>동시 접속 테스트 · 관리자</b><button class="sm" id="adminExit">나가기</button></div></div></div>
+  <div class="wrap">
+    <div class="card" id="loginForm" style="max-width:420px;margin:40px auto">
+      <h2 style="font-size:20px">관리자 로그인</h2>
+      <p class="muted" style="margin:6px 0 14px">학교 구글 계정(관리자)으로만 들어갈 수 있습니다.</p>
+      <button class="pri" style="width:100%" id="loginBtn">Google 계정으로 로그인</button>
+      <p class="err" id="loginErr" role="alert" style="margin-top:10px"></p>
+    </div>
+    <div id="panel" hidden>
+      <div class="card">
+        <div class="stats" id="stats"></div>
+        <p id="verdict" style="margin-top:12px;font-weight:700"></p>
+        <div class="row" style="margin-top:12px"><button class="sm" id="refresh">새로고침</button><button class="sm" id="csvAll">결과 CSV</button><button class="sm danger" id="wipe">테스트 자료 모두 삭제</button></div>
+        <p class="muted" id="note" style="margin-top:10px"></p>
+      </div>
+      <div class="card" style="margin-top:14px">
+        <h2 style="font-size:20px">혼자 시험하기: 가상 학생 동시 접속</h2>
+        <p style="margin:6px 0 12px">이 컴퓨터에서 가상 학생이 한꺼번에 시작 → 저장 → 제출합니다. 끝나면 자료는 자동으로 지워집니다. 14·15반 번호를 잠깐 씁니다.</p>
+        <div class="row"><select id="simN" aria-label="가상 학생 수" style="width:auto"><option value="30">30명</option><option value="100">100명</option><option value="200">200명</option><option value="300">300명</option></select><button class="pri" id="simGo">동시 접속 시작</button></div>
+        <p id="simOut" role="status" style="margin-top:12px;white-space:pre-line"></p>
+      </div>
+      <div id="view" style="margin-top:14px"></div>
+    </div>
+  </div>
+</main>
+
+<dialog id="infoDlg"><form id="infoForm" novalidate><h2>응시자 정보 수정</h2><div class="infoFields"></div><p class="err" id="infoErr" role="alert"></p>
+  <div class="row"><button type="button" data-close>취소</button><button class="pri">수정하기</button></div></form></dialog>
+<dialog id="askDlg"><h2 id="askTitle"></h2><p id="askText" style="white-space:pre-line"></p><input id="askIn" hidden style="margin-top:12px" autocomplete="off">
+  <div class="row"><button id="askNo">취소</button><button class="pri" id="askYes"></button></div></dialog>
+<dialog id="warnDlg"><h2 id="warnTitle"></h2><p id="warnText" style="white-space:pre-line"></p><div class="row"><button class="pri" id="warnOk">계속 풀기</button></div></dialog>
+<div id="toast" role="status" hidden></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getFirestore, doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore-lite.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC_ZhCJ-cSh5arxf1Se1_QDE17pBOHU87I",
+  authDomain: "changshin-digital-1e602.firebaseapp.com",
+  projectId: "changshin-digital-1e602",
+  storageBucket: "changshin-digital-1e602.firebasestorage.app",
+  messagingSenderId: "916393046208",
+  appId: "1:916393046208:web:60a335f005e756500dbd25",
+  measurementId: "G-8C8JZNWG0Q"
+};
+/* ===== 설정 ===== */
+const ADMIN_EMAIL = "csms10@changshin.ms.kr"; // 관리자 구글 계정. 보안 규칙의 주소와 같아야 합니다
+const CLASS_MAX = 15, NUMBER_MAX = 50;
+const POINT = 2.5, TOP_N = 10;
+const LIMIT_MS = 40 * 60 * 1000;  // 제한 시간 (바꾸면 보안 규칙의 45분도 함께 바꾸세요)
+const GRACE_MS = 5 * 60 * 1000;   // 통신 지연에 대비해 서버가 자동 제출을 더 받아 주는 시간
+const MAX_OUT = 3;                // 화면을 이 횟수만큼 벗어나면 자동 제출
+const AUTO_SAVE_MS = 2 * 60 * 1000; // 바뀐 답안이 있을 때만 2분마다 서버에 자동 저장
+// [번호, 난이도, 과목, 유형, 문제]  ※ 정답은 이 파일에 없습니다 (관리자만 읽는 Firestore 문서에 보관)
+const Q = [
+  [1, "하", "연습", "단답형", "연습 1번 칸입니다. 아무 글자나 쓰세요."],
+  [2, "하", "연습", "단답형", "연습 2번 칸입니다. 아무 글자나 쓰세요."],
+  [3, "하", "연습", "단답형", "연습 3번 칸입니다. 아무 글자나 쓰세요."],
+  [4, "하", "연습", "단답형", "연습 4번 칸입니다. 아무 글자나 쓰세요."],
+  [5, "하", "연습", "단답형", "연습 5번 칸입니다. 아무 글자나 쓰세요."],
+  [6, "하", "연습", "단답형", "연습 6번 칸입니다. 아무 글자나 쓰세요."],
+  [7, "하", "연습", "단답형", "연습 7번 칸입니다. 아무 글자나 쓰세요."],
+  [8, "하", "연습", "단답형", "연습 8번 칸입니다. 아무 글자나 쓰세요."],
+  [9, "하", "연습", "단답형", "연습 9번 칸입니다. 아무 글자나 쓰세요."],
+  [10, "하", "연습", "단답형", "연습 10번 칸입니다. 아무 글자나 쓰세요."],
+  [11, "하", "연습", "단답형", "연습 11번 칸입니다. 아무 글자나 쓰세요."],
+  [12, "하", "연습", "단답형", "연습 12번 칸입니다. 아무 글자나 쓰세요."],
+  [13, "하", "연습", "OX", "연습 13번 칸입니다. O와 X 중 아무거나 고르세요."],
+  [14, "하", "연습", "단답형", "연습 14번 칸입니다. 아무 글자나 쓰세요."],
+  [15, "하", "연습", "단답형", "연습 15번 칸입니다. 아무 글자나 쓰세요."],
+  [16, "하", "연습", "단답형", "연습 16번 칸입니다. 아무 글자나 쓰세요."],
+  [17, "하", "연습", "단답형", "연습 17번 칸입니다. 아무 글자나 쓰세요."],
+  [18, "하", "연습", "단답형", "연습 18번 칸입니다. 아무 글자나 쓰세요."],
+  [19, "하", "연습", "단답형", "연습 19번 칸입니다. 아무 글자나 쓰세요."],
+  [20, "하", "연습", "단답형", "연습 20번 칸입니다. 아무 글자나 쓰세요."],
+  [21, "하", "연습", "단답형", "연습 21번 칸입니다. 아무 글자나 쓰세요."],
+  [22, "하", "연습", "단답형", "연습 22번 칸입니다. 아무 글자나 쓰세요."],
+  [23, "하", "연습", "단답형", "연습 23번 칸입니다. 아무 글자나 쓰세요."],
+  [24, "하", "연습", "단답형", "연습 24번 칸입니다. 아무 글자나 쓰세요."],
+  [25, "하", "연습", "단답형", "연습 25번 칸입니다. 아무 글자나 쓰세요."],
+  [26, "하", "연습", "OX", "연습 26번 칸입니다. O와 X 중 아무거나 고르세요."],
+  [27, "하", "연습", "단답형", "연습 27번 칸입니다. 아무 글자나 쓰세요."],
+  [28, "하", "연습", "단답형", "연습 28번 칸입니다. 아무 글자나 쓰세요."],
+  [29, "하", "연습", "단답형", "연습 29번 칸입니다. 아무 글자나 쓰세요."],
+  [30, "하", "연습", "단답형", "연습 30번 칸입니다. 아무 글자나 쓰세요."],
+  [31, "하", "연습", "단답형", "연습 31번 칸입니다. 아무 글자나 쓰세요."],
+  [32, "하", "연습", "단답형", "연습 32번 칸입니다. 아무 글자나 쓰세요."],
+  [33, "하", "연습", "단답형", "연습 33번 칸입니다. 아무 글자나 쓰세요."],
+  [34, "하", "연습", "단답형", "연습 34번 칸입니다. 아무 글자나 쓰세요."],
+  [35, "하", "연습", "단답형", "연습 35번 칸입니다. 아무 글자나 쓰세요."],
+  [36, "하", "연습", "단답형", "연습 36번 칸입니다. 아무 글자나 쓰세요."],
+  [37, "하", "연습", "단답형", "연습 37번 칸입니다. 아무 글자나 쓰세요."],
+  [38, "하", "연습", "단답형", "연습 38번 칸입니다. 아무 글자나 쓰세요."],
+  [39, "하", "연습", "OX", "연습 39번 칸입니다. O와 X 중 아무거나 고르세요."],
+  [40, "하", "연습", "단답형", "연습 40번 칸입니다. 아무 글자나 쓰세요."]
+];
+
+const db = getFirestore(initializeApp(firebaseConfig));
+const RESP = "goldenbell2026_responses", CONF = "goldenbell2026_config", SLOT = "goldenbell2026_slots", LS = "goldenbell2026_test";
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+const hhmm = t => new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const show = id => { for (const m of ["start", "exam", "admin"]) $("#" + m).hidden = m !== id; scrollTo(0, 0); };
+let toastT; const toast = m => { const t = $("#toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 3500); };
+function ask(title, text, yes, word) {
+  const d = $("#askDlg"), inp = $("#askIn");
+  $("#askTitle").textContent = title; $("#askText").textContent = text; $("#askYes").textContent = yes;
+  inp.hidden = !word; inp.value = ""; d.returnValue = "";
+  $("#askYes").onclick = () => { if (word && inp.value.trim() !== word) return inp.focus(); d.close("y"); };
+  $("#askNo").onclick = () => d.close("");
+  d.showModal();
+  return new Promise(r => d.addEventListener("close", () => r(d.returnValue === "y"), { once: true }));
+}
+// 동시 접속이 몰려 실패하면 무작위 간격을 두고 다시 시도
+async function net(fn, m) {
+  for (let i = 0; ; i++) {
+    try { return await Promise.race([fn(), sleep(12000).then(() => { throw Object.assign(new Error("timeout"), { code: "timeout" }); })]); }
+    catch (e) {
+      if (["permission-denied", "unauthenticated", "invalid-argument", "not-found"].includes(e.code) || i >= 3) throw e;
+      if (m) m.r++;
+      await sleep(500 * 2 ** i + Math.random() * 1000);
+    }
+  }
+}
+
+/* ===== 응시자 정보 입력칸 ===== */
+const opts = (n, u) => '<option value="">선택</option>' + Array.from({ length: n }, (_, i) => `<option value="${i + 1}">${i + 1}${u}</option>`).join("");
+$$(".infoFields").forEach(b => b.innerHTML = `<div class="grid3">
+  <label><span>학년</span><select name="grade">${opts(3, "학년")}</select></label>
+  <label><span>반</span><select name="cls">${opts(CLASS_MAX, "반")}</select></label>
+  <label><span>번호</span><input name="num" inputmode="numeric" maxlength="2" autocomplete="off"></label></div>
+  <label><span>이름</span><input name="name" maxlength="20" autocomplete="off"></label>`);
+function readInfo(f) {
+  const v = n => f.elements[n].value.trim(), num = v("num").normalize("NFKC");
+  if (!v("grade") || !v("cls")) return "학년과 반을 선택하세요.";
+  if (!/^\d+$/.test(num) || +num < 1 || +num > NUMBER_MAX) return `번호는 1~${NUMBER_MAX} 사이의 숫자로 쓰세요.`;
+  if (!v("name")) return "이름을 쓰세요.";
+  return { grade: +v("grade"), cls: +v("cls"), num: +num, name: v("name") };
+}
+const label = i => `${i.grade}학년 ${i.cls}반 ${i.num}번 ${i.name}`;
+
+/* ===== 학생 ===== */
+// S: { code, info, answers:{번호:답}, submitted, dirty(서버 미저장), savedAt, outs(이탈 횟수), outMs(이탈 시간), awayAt, startedAt(서버 기록), offset(서버 시각-기기 시각), expired }
+let S = null, busy = false, rev = 0, over = false, nextTry = 0;
+const now = () => Date.now() + (S?.offset || 0), left = () => S.startedAt + LIMIT_MS - now();
+const locked = () => !!(S.submitted || S.expired);
+const keep = () => { try { S ? localStorage.setItem(LS, JSON.stringify(S)) : localStorage.removeItem(LS); } catch { } };
+const local = () => { try { return JSON.parse(localStorage.getItem(LS)); } catch { return null; } };
+// 테스트 답안은 코드가 모두 TEST로 시작해 실제 답안과 구분됨
+const newCode = () => "TEST" + [...crypto.getRandomValues(new Uint8Array(6))].map(b => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[b & 31]).join("");
+const pretty = c => c.slice(0, 5) + "-" + c.slice(5);
+const count = () => Q.filter(q => (S.answers[q[0]] || "").trim()).length;
+// 응답 속도 기록: s 시작(ms), v 저장(ms) 목록, r 재시도, f 실패
+let M = { s: 0, v: [], r: 0, f: 0 };
+const body = submitted => ({ ...S.info, answers: JSON.stringify({ ...S.answers, _m: M }), outs: S.outs || 0, outMs: Math.min(Math.round(S.outMs || 0), 86400000), submitted, updatedAt: serverTimestamp(), submittedAt: submitted ? serverTimestamp() : null });
+// 학년-반-번호마다 자리 문서가 하나뿐이라 같은 번호로 두 번 응시할 수 없음 (보안 규칙이 서버에서 확인)
+const slotOf = i => `${i.grade}-${i.cls}-${i.num}`;
+const create = () => writeBatch(db).set(doc(db, RESP, S.code), { ...body(false), startedAt: serverTimestamp() })
+  .set(doc(db, SLOT, slotOf(S.info)), { code: S.code }).commit();
+const push = async submitted => { // 시작 시각은 건드리지 않음
+  const to = slotOf(S.info), from = S.slot || to, ref = doc(db, RESP, S.code);
+  if (to === from) return updateDoc(ref, body(submitted));
+  await writeBatch(db).update(ref, body(submitted)).set(doc(db, SLOT, to), { code: S.code }).delete(doc(db, SLOT, from)).commit();
+  S.slot = to;
+};
+// 빈 자리만 읽을 수 있음: 읽기가 거부되면 이미 누가 쓰는 번호
+const taken = async id => { try { await net(() => getDoc(doc(db, SLOT, id))); return false; } catch (e) { if (e.code === "permission-denied") return true; throw e; } };
+const TAKEN = i => `${i.grade}학년 ${i.cls}반 ${i.num}번은 이미 응시했습니다. 중복 응시는 할 수 없습니다.`;
+// 저장이 거부된 이유 찾기
+async function why(i) {
+  if (await taken("0-0-0")) return { k: "rules", m: "Firebase 보안 규칙이 최신이 아닙니다. 선생님께 알려 주세요." };
+  const c = await net(() => getDoc(doc(db, CONF, "exam")));
+  if (c.exists() && !c.data().open) return { k: "closed", m: "응시가 마감되었습니다. 선생님께 문의하세요." };
+  if (await taken(slotOf(i))) return { k: "taken", m: TAKEN(i) };
+  return { k: "", m: "지금은 응시할 수 없습니다. 선생님께 문의하세요." };
+}
+async function pull(code) {
+  const d = await net(() => getDoc(doc(db, RESP, code)));
+  if (!d.exists()) return null;
+  const v = d.data(), an = JSON.parse(v.answers); if (an._m) M = an._m; delete an._m;
+  return { code, slot: slotOf(v), info: { grade: v.grade, cls: v.cls, num: v.num, name: v.name }, answers: an, submitted: v.submitted, outs: v.outs || 0, outMs: v.outMs || 0, dirty: false, savedAt: v.updatedAt?.toMillis?.() || Date.now(), startedAt: v.startedAt?.toMillis?.() || 0, offset: 0 };
+}
+
+function goHome() {
+  const s = local();
+  $("#resumeBox").hidden = !s;
+  $("#startForm").hidden = !!s;
+  if (s) $("#resumeText").textContent = label(s.info) + (s.submitted ? " (제출 완료)" : "");
+  $("#startErr").textContent = $("#codeErr").textContent = "";
+  show("start");
+}
+
+$("#startForm").onsubmit = async e => {
+  e.preventDefault();
+  const info = readInfo(e.target), err = $("#startErr"), btn = $("#startBtn");
+  if (typeof info === "string") return err.textContent = info;
+  err.textContent = ""; btn.disabled = true; btn.textContent = "준비 중…";
+  fullscreen();
+  S = { code: newCode(), info, answers: {}, outs: 0, outMs: 0, submitted: false, dirty: false, savedAt: Date.now() };
+  try {
+    M = { s: 0, v: [], r: 0, f: 0 }; const m0 = M, T0 = Date.now();
+    let fail = null; try { await net(create, M); } catch (x) { fail = x; }
+    const at = Date.now();
+    const c = await pull(S.code).catch(x => { throw fail || x; }); if (!c) throw fail || new Error("no doc");
+    M = m0; M.s = Math.round(at - T0); S = c; S.dirty = true; S.offset = c.savedAt - at; keep(); e.target.reset(); openExam();
+  }
+  catch (x) {
+    S = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => { });
+    const w = x.code === "permission-denied" ? await why(info).catch(() => null) : null;
+    err.textContent = !w ? "서버에 연결하지 못했습니다. 인터넷을 확인하고 다시 눌러 주세요."
+      : w.k === "taken" ? w.m + " 본인이 응시하던 중이면 아래에 응시 코드를 넣어 이어서 풀고, 아니면 선생님께 알려 주세요." : w.m;
+  }
+  btn.disabled = false; btn.textContent = "시작하기";
+};
+$("#resumeGo").onclick = async () => {
+  const l = local(), b = $("#resumeGo"); if (!l) return goHome();
+  fullscreen(); b.disabled = true; b.textContent = "불러오는 중…";
+  try {
+    const c = await pull(l.code);
+    if (!c || !c.startedAt) { S = null; keep(); goHome(); toast("이전 답안이 서버에 없습니다. 새로 시작하세요."); b.disabled = false; b.textContent = "이어서 풀기"; return; }
+    await enter(c, l);
+  } catch { S = l; }
+  b.disabled = false; b.textContent = "이어서 풀기"; keep(); openExam();
+};
+// 이어 풀기: 서버에 한 번 저장해 서버 시각을 확인하고 남은 시간을 맞춤
+async function enter(c, l) {
+  const off = l?.offset || 0;
+  // 이 기기에 서버로 못 보낸 답안이 있으면 그것을, 아니면 서버 답안을 사용
+  S = l?.dirty && !c.submitted ? { ...c, info: l.info, answers: l.answers, dirty: true } : c;
+  S.offset = off; S.cur = l?.cur;
+  if (l && !l.submitted && !l.expired) { S.outs = Math.max(l.outs || 0, c.outs); S.outMs = Math.max(l.outMs || 0, c.outMs); S.warn = l.warn; }
+  if (S.submitted) return;
+  try {
+    await net(() => push(false)); const at = Date.now(), f = await pull(S.code);
+    if (f) { S.dirty = false; S.savedAt = f.savedAt; S.offset = f.savedAt - at; }
+  } catch (e) { if (e.code === "permission-denied" && left() <= 0) S = { ...c, offset: off, expired: true }; }
+}
+$("#resumeNew").onclick = async () => {
+  const l = local();
+  if (l && !l.submitted && !await ask("이 기기에서 지울까요?", `${label(l.info)} 학생의 답안이 이 기기에서 지워집니다.\n나중에 이어 풀려면 응시 코드 ${pretty(l.code)}를 적어 두세요.${l.dirty ? "\n\n서버에 저장되지 않은 답안이 있습니다. 먼저 [이어서 풀기]로 들어가 중간 저장하세요." : ""}`, "지우고 새로 시작")) return;
+  S = null; keep(); goHome();
+};
+$("#codeForm").onsubmit = async e => {
+  e.preventDefault();
+  const err = $("#codeErr"), c = $("#codeIn").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (c.length !== 10) return err.textContent = "응시 코드 10자리를 확인하세요.";
+  const l = local();
+  if (l && l.code !== c && l.dirty) return err.textContent = "이 기기에 아직 서버로 저장하지 않은 답안이 있습니다. 먼저 이어서 풀기에서 중간 저장하세요.";
+  if (l && l.code === c) return $("#resumeGo").click();
+  fullscreen(); err.textContent = "불러오는 중…";
+  try { const s = await pull(c); if (!s || !s.startedAt) return err.textContent = "해당하는 답안이 없습니다."; await enter(s); keep(); $("#codeIn").value = ""; openExam(); }
+  catch { err.textContent = "불러오지 못했습니다. 잠시 후 다시 시도하세요."; }
+};
+
+$("#nums").innerHTML = Q.map(q => `<a href="#q${q[0]}">${q[0]}</a>`).join("");
+$("#qs").innerHTML = Q.map(([n, , sub, type, t]) => `<fieldset class="q" id="q${n}"><legend tabindex="-1"><small>${n} / ${Q.length} · ${sub}</small>${esc(t)}</legend>` +
+  (type === "OX" ? `<div class="ox">${["O", "X"].map(v => `<label><input type="radio" name="a${n}" value="${v}" aria-label="${v}"><b>${v}</b></label>`).join("")}</div>`
+    : `<input type="text" name="a${n}" aria-label="${n}번 답" placeholder="답을 쓰세요" maxlength="60" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">`) + "</fieldset>").join("");
+// 한 화면에 한 문제만 표시
+let cur = 1;
+const touch = matchMedia("(pointer:coarse)").matches;
+function go(n, typing) {
+  cur = Math.min(Math.max(n, 1), Q.length);
+  $$("#qs .q").forEach((f, i) => f.hidden = i + 1 !== cur);
+  $$("#nums a").forEach((a, i) => i + 1 === cur ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
+  $("#prev").disabled = cur === 1; $("#next").disabled = cur === Q.length;
+  $("#next").textContent = cur === Q.length ? "마지막 문제" : "다음 문제 →";
+  if (S && S.cur !== cur) { S.cur = cur; keep(); }
+  scrollTo(0, 0);
+  if (typing === undefined) return;
+  // 휴대폰에서는 직접 입력 중일 때만 자판을 띄움
+  const box = $("#q" + cur + " input[type=text]");
+  (box && !box.disabled && (typing || !touch) ? box : $("#q" + cur + " legend")).focus({ preventScroll: true });
+}
+$("#prev").onclick = () => go(cur - 1, false);
+$("#next").onclick = () => go(cur + 1, false);
+$("#nums").onclick = e => { const a = e.target.closest("a"); if (!a) return; e.preventDefault(); go(+a.textContent, false); };
+$("#qs").oninput = e => {
+  if (!S || over || locked()) return;
+  S.answers[e.target.name.slice(1)] = e.target.value; S.dirty = true; rev++; keep(); paint();
+};
+$("#qs").onkeydown = e => { // Enter: 다음 문제로
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault(); if (cur < Q.length) go(cur + 1, true);
+};
+
+function openExam() {
+  for (const q of Q) {
+    const a = S.answers[q[0]] || "";
+    if (q[3] === "OX") $$(`[name=a${q[0]}]`).forEach(r => r.checked = r.value === a); else $(`[name=a${q[0]}]`).value = a;
+  }
+  over = false; nextTry = 0;
+  $("#code").textContent = pretty(S.code);
+  show("exam"); paint(); go(locked() ? 1 : S.cur || Q.find(q => !(S.answers[q[0]] || "").trim())?.[0] || 1); awake(); tick(); if (S.warn && !over && !locked()) warnOut();
+}
+function paint(msg, warn) {
+  const n = count(), lock = locked();
+  $("#who").textContent = label(S.info);
+  $("#exam").classList.toggle("locked", lock);
+  $$("#qs input").forEach(i => i.disabled = lock || over);
+  $("#doneBox").hidden = !lock;
+$("#editInfo").disabled = over; fsBtn(); if (lock && document.fullscreenElement) document.exitFullscreen().catch(() => { });
+   $("#timer").hidden = lock;
+  if (lock) {
+    $("#doneTitle").textContent = S.submitted ? (S.outs >= MAX_OUT ? `화면을 ${S.outs}번 벗어나 자동 제출되었습니다` : "최종 제출되었습니다") : "40분이 지나 제출 처리되었습니다";
+    $("#doneText").textContent = `${label(S.info)} · ${Q.length}문제 중 ${n}문제 작성${S.submitted ? "" : " (서버에 마지막으로 저장된 답안)"}. 수고했습니다! 결과는 선생님이 안내합니다.`;
+  }
+  $("#barIn").style.width = n / Q.length * 100 + "%";
+  $$("#nums a").forEach((a, i) => { const on = !!(S.answers[Q[i][0]] || "").trim(); a.classList.toggle("on", on); a.setAttribute("aria-label", `${Q[i][0]}번 ${on ? "작성함" : "비어 있음"}`); });
+  const st = $("#status"); st.classList.toggle("warn", !!warn);
+  st.textContent = msg || `${n}/${Q.length}문제 작성 · ` + (S.dirty ? `저장하지 않은 변경 있음 (마지막 저장 ${hhmm(S.savedAt)})` : `서버에 저장됨 ${hhmm(S.savedAt)}`);
+  $("#saveBtn").disabled = $("#submitBtn").disabled = busy || over;
+}
+// submit=false 중간 저장, true 최종 제출
+async function send(submit, quiet) {
+  if (busy || !S || locked()) return false;
+  if (!submit && !S.dirty) { if (!quiet) toast("이미 모두 저장되어 있습니다."); return true; }
+  busy = true; const me = S, r = rev; let ok = false, msg, warn;
+  if (submit) $$("#qs input").forEach(i => i.disabled = true);
+  $("#saveBtn").disabled = $("#submitBtn").disabled = true;
+  $("#status").textContent = submit ? "제출하는 중…" : "저장하는 중…";
+  const m1 = M, t1 = performance.now();
+  try { await net(() => push(submit), M); ok = true; m1.v = [...m1.v, Math.round(performance.now() - t1)].slice(-30); }
+  catch (e) {
+    m1.f++;
+    let c = null;
+    if (e.code === "permission-denied" || submit) try { c = await pull(me.code); } catch { }
+    if (c?.submitted) { S = { ...c, offset: me.offset }; busy = false; keep(); openExam(); return true; }
+    // 시간이 끝났는데 서버가 더 받지 않으면 마지막 저장 답안으로 확정
+    if (c && e.code === "permission-denied" && left() <= 0) { S = { ...c, offset: me.offset, expired: true }; busy = false; keep(); openExam(); return false; }
+    if (c && e.code === "permission-denied" && S.slot !== c.slot) { // 번호 변경은 됐는데 응답만 못 받은 경우
+      S.slot = c.slot; busy = false; return send(submit, quiet);
+    }
+    const w = e.code === "permission-denied" ? await why(S.info).catch(() => null) : null;
+    if (c && w?.k === "taken" && slotOf(S.info) !== c.slot) { // 바꾸려던 번호를 다른 학생이 먼저 쓴 경우: 원래 번호로 저장
+      toast(TAKEN(S.info) + " 원래 번호로 되돌렸습니다."); S.info = c.info; S.slot = c.slot; busy = false; keep(); return send(submit, true);
+    }
+    warn = true;
+    msg = e.code === "permission-denied" ? (w && w.k !== "taken" && w.k ? w.m + " 답안은 이 기기에 남아 있습니다." : "저장할 수 없습니다. 답안은 이 기기에 남아 있으니 선생님께 알려 주세요.")
+      : over ? "답안을 잠갔지만 아직 제출하지 못했습니다. 창을 닫지 마세요. 자동으로 다시 시도합니다."
+        : (submit ? "제출하지 못했습니다. " : "서버에 저장하지 못했습니다. ") + "답안은 이 기기에 남아 있습니다. 인터넷을 확인하고 다시 눌러 주세요.";
+  }
+  busy = false;
+  if (S !== me) return ok;
+  if (ok) { S.savedAt = Date.now(); S.submitted = submit; if (r === rev) S.dirty = false; }
+  keep(); paint(msg, warn);
+  if (ok && !submit && !quiet) toast("저장했습니다.");
+  if (ok && submit) scrollTo(0, 0);
+  return ok;
+}
+$("#saveBtn").onclick = () => send(false);
+$("#submitBtn").onclick = async () => {
+  const miss = Q.filter(q => !(S.answers[q[0]] || "").trim()).map(q => q[0]);
+  if (await ask("최종 제출할까요?", `${label(S.info)}\n${miss.length ? `비어 있는 문제 ${miss.length}개: ${miss.join(", ")}번` : "40문제를 모두 작성했습니다."}\n\n제출하면 답안과 정보를 더 이상 고칠 수 없습니다.`, "최종 제출") && !over) send(true);
+};
+$("#editInfo").onclick = () => { const f = $("#infoForm"); for (const k in S.info) f.elements[k].value = S.info[k]; $("#infoErr").textContent = ""; $("#infoDlg").showModal(); };
+$("[data-close]").onclick = () => $("#infoDlg").close();
+$("#infoForm").onsubmit = async e => {
+  e.preventDefault(); const i = readInfo(e.target);
+  if (typeof i === "string") return $("#infoErr").textContent = i;
+  if (over || locked()) return $("#infoDlg").close();
+  if (slotOf(i) !== (S.slot || slotOf(S.info))) {
+    const b = $("#infoForm .pri"); b.disabled = true; $("#infoErr").textContent = "확인하는 중…";
+    let t = "인터넷을 확인하고 다시 눌러 주세요."; try { t = await taken(slotOf(i)) ? TAKEN(i) : ""; } catch { }
+    b.disabled = false; $("#infoErr").textContent = t;
+    if (t || !S || over || locked()) return;
+  }
+  S.info = i; S.dirty = true; rev++; keep(); $("#infoDlg").close(); paint(); send(false);
+};
+$("#nextStudent").onclick = () => { S = null; keep(); goHome(); };
+// 타이머: 0이 되면 답안을 잠그고 자동 제출, 실패하면 10초마다 다시 시도
+let warned = 0;
+function tick() {
+  if (!S || $("#exam").hidden || locked()) return;
+  const ms = left(), sec = Math.max(0, Math.ceil(ms / 1000)), t = $("#timer");
+  t.textContent = `${String(sec / 60 | 0).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+  t.classList.toggle("low", sec <= 300);
+  for (const m of [5, 1]) if (sec <= m * 60 && sec > m * 60 - 5 && warned !== m) { warned = m; toast(`${m}분 남았습니다.`); }
+  const out = S.outs >= MAX_OUT;
+  if (ms > 0 && !out) return;
+  if (!over) {
+    over = true; nextTry = Date.now() + Math.random() * 3000; // 한꺼번에 몰리지 않게 분산
+    $$("dialog[open]").forEach(d => d.close("")); paint(out ? `화면을 ${S.outs}번 벗어나 자동으로 제출하는 중입니다…` : "40분이 지났습니다. 자동으로 제출하는 중입니다…");
+  }
+  if (!busy && Date.now() >= nextTry) { nextTry = Date.now() + 10000; send(true); }
+}
+setInterval(tick, 500);
+
+/* ===== 화면 이탈 감지 ===== */
+// 아이폰·아이패드는 전체 화면에서 글자를 입력하면 경고가 떠서 제외
+const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1);
+const canFs = !iOS && !!document.documentElement.requestFullscreen;
+function fullscreen() { if (canFs && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => { }); }
+function fsBtn() { $("#fs").hidden = !canFs || !!document.fullscreenElement || !S || locked(); }
+$("#fs").onclick = fullscreen; document.addEventListener("fullscreenchange", fsBtn);
+// 문제를 읽는 동안 화면이 저절로 꺼져 이탈로 잡히지 않게 함 (지원하는 기기만)
+let lockScr = null;
+async function awake() { try { if (S && !locked() && !document.hidden) { await lockScr?.release?.(); lockScr = await navigator.wakeLock.request("screen"); } } catch { } }
+// 첫 화면으로 나와 있어도 시험 중인 답안이 있으면 이탈로 기록
+const active = () => { if (!$("#admin").hidden) return null; const x = S || local(); return x && !x.submitted && !x.expired && !(S && over) && x.startedAt + LIMIT_MS > Date.now() + (x.offset || 0) ? x : null; };
+const store = x => { if (x === S) keep(); else try { localStorage.setItem(LS, JSON.stringify(x)); } catch { } };
+function away(hid) { const x = active(); if (!x) return; if (!x.awayAt) { x.awayAt = Date.now(); x.awayHid = false; } if (hid) x.awayHid = true; store(x); }
+function back(until, min) {
+  const x = active(); if (!x?.awayAt) return;
+  const ms = until - x.awayAt; min ??= x.awayHid ? 1000 : 3000; x.awayAt = 0;
+  if (ms < min) return store(x);
+  x.outs = (x.outs || 0) + 1; x.outMs = (x.outMs || 0) + ms; x.dirty = x.warn = true; if (x === S) rev++; store(x);
+  if (x !== S || $("#exam").hidden) return;
+  if (x.outs < MAX_OUT) { warnOut(); paint(); send(false, true); } else tick();
+}
+function warnOut() {
+  S.warn = false; keep();
+  $("#warnTitle").textContent = `화면을 벗어났습니다 (${S.outs}/${MAX_OUT}회)`;
+  $("#warnText").textContent = `벗어난 기록이 선생님께 전달됩니다.\n${MAX_OUT - S.outs === 1 ? "한 번 더 벗어나면 바로 자동 제출됩니다." : `${MAX_OUT - S.outs}번 더 벗어나면 자동 제출됩니다.`}`;
+  if (!$("#warnDlg").open) $("#warnDlg").showModal();
+}
+$("#warnOk").onclick = () => { $("#warnDlg").close(); fullscreen(); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) away(true); else { back(Date.now()); awake(); tick(); } });
+// PC: 창을 나란히 놓고 다른 창을 3초 이상 쓰는 경우도 이탈로 기록 (휴대폰은 자판·알림 때문에 오인될 수 있어 제외)
+let leaving = false;
+if (!touch) {
+  addEventListener("blur", () => { if (!leaving) away(false); });
+  addEventListener("focus", () => { if (leaving) { leaving = false; const x = active(); if (x && !x.awayHid) { x.awayAt = 0; store(x); } } if (!document.hidden) back(Date.now()); });
+}
+addEventListener("beforeunload", e => { if (S && !$("#exam").hidden && !locked() && !over) { leaving = true; e.preventDefault(); } });
+for (const t of ["copy", "cut", "paste", "contextmenu", "dragstart", "drop"]) $("#exam").addEventListener(t, e => { e.preventDefault(); if (t === "paste") toast("붙여넣기는 할 수 없습니다. 직접 입력하세요."); });
+setTimeout(function auto() { if (S?.dirty && !over && !locked() && !$("#exam").hidden) send(false, true); setTimeout(auto, AUTO_SAVE_MS); }, AUTO_SAVE_MS * (.5 + Math.random() / 2));
+
+/* ===== 관리자 ===== */
+let A = null, tab = "top", rows = [], KEY = null, open = true, incl = false, an = {};
+const norm = s => String(s).normalize("NFKC").toLowerCase().replace(/[\s'"‘’“”`「」『』()\[\]]/g, "").replace(/[.!?。]+$/, "");
+// 팝업이 차단되지 않도록 로그인 모듈은 관리자 화면에 들어올 때 미리 준비
+let G = null;
+async function prepare() {
+  const b = $("#loginBtn"); $("#loginErr").textContent = "";
+  if (G) return;
+  b.disabled = true;
+  try {
+    const m = await import("https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js");
+    const app = initializeApp(firebaseConfig, "admin");
+    const auth = m.initializeAuth(app, { persistence: m.inMemoryPersistence, popupRedirectResolver: m.browserPopupRedirectResolver }); // 창을 닫으면 로그아웃
+    const google = new m.GoogleAuthProvider(); google.setCustomParameters({ prompt: "select_account", login_hint: ADMIN_EMAIL });
+    G = { login: () => m.signInWithPopup(auth, google), out: () => m.signOut(auth), db: getFirestore(app) };
+  } catch { $("#loginErr").textContent = "로그인 준비를 하지 못했습니다. 인터넷을 확인하고 새로고침하세요."; }
+  b.disabled = false;
+}
+$("#adminLink").onclick = () => { show("admin"); prepare(); };
+$("#adminExit").onclick = async () => { if (A) { try { await A.out(); } catch { } A = null; } rows = []; KEY = null; $("#view").innerHTML = ""; $("#panel").hidden = true; $("#loginForm").hidden = false; goHome(); };
+$("#loginBtn").onclick = async () => {
+  if (!G) return prepare();
+  const err = $("#loginErr"), b = $("#loginBtn"); err.textContent = ""; b.disabled = true;
+  try {
+    const u = (await G.login()).user;
+    if ((u.email || "").toLowerCase() !== ADMIN_EMAIL) { await G.out(); throw { code: "not-admin", message: u.email }; }
+    A = { db: G.db, out: G.out };
+    await load(); $("#loginForm").hidden = true; $("#panel").hidden = false;
+  } catch (x) {
+    A = null; if (x.code !== "not-admin") G.out().catch(() => { });
+    err.textContent = {
+      "not-admin": `${x.message}은(는) 관리자 계정이 아닙니다. ${ADMIN_EMAIL} 계정을 고르세요.`,
+      "auth/popup-closed-by-user": "로그인 창이 닫혔습니다. 다시 눌러 주세요.",
+      "auth/cancelled-popup-request": "로그인 창이 닫혔습니다. 다시 눌러 주세요.",
+      "auth/popup-blocked": "브라우저가 로그인 창을 막았습니다. 팝업을 허용하고 다시 눌러 주세요.",
+      "auth/unauthorized-domain": `Firebase 콘솔 > Authentication > 설정 > 승인된 도메인에 ${location.hostname || "이 사이트 주소"}을(를) 추가하세요.`,
+      "auth/operation-not-allowed": "Firebase 콘솔 > Authentication > 로그인 방법에서 Google을 켜 주세요.",
+      "permission-denied": "로그인은 됐지만 읽기 권한이 없습니다. Firestore 보안 규칙을 게시했는지 확인하세요."
+    }[x.code] || "로그인하지 못했습니다. (" + (x.code || x.message) + ")";
+  }
+  b.disabled = false;
+};
+const TEST = id => id.startsWith("TEST"), sec = ms => ms ? (ms / 1000).toFixed(ms < 10000 ? 2 : 1) + "초" : "-";
+const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const clock = t => t ? new Date(t).toLocaleTimeString("ko-KR") : "-";
+let others = 0;
+async function load() {
+  const [r, c] = await Promise.all([net(() => getDocs(collection(A.db, RESP))), net(() => getDoc(doc(A.db, CONF, "exam")))]);
+  open = c.exists() ? c.data().open : true; others = r.docs.filter(d => !TEST(d.id)).length;
+  rows = r.docs.filter(d => TEST(d.id)).map(d => {
+    const v = d.data(); let a = {}; try { a = JSON.parse(v.answers) || {}; } catch { }
+    const m = { s: 0, v: [], r: 0, f: 0, ...a._m };
+    return { ...v, id: d.id, m, n: Q.filter(q => String(a[q[0]] ?? "").trim()).length, s: v.startedAt?.toMillis?.() || 0, t: v.submittedAt?.toMillis?.() || 0, u: v.updatedAt?.toMillis?.() || 0 };
+  }).sort((a, b) => a.grade - b.grade || a.cls - b.cls || a.num - b.num);
+  render();
+}
+function render() {
+  // 최대 동시 접속: 시작~제출 구간이 가장 많이 겹친 인원
+  const ev = rows.flatMap(r => [[r.s, 1], [r.t || Math.min(r.s + LIMIT_MS, Date.now()), -1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let n = 0, peak = 0; for (const e of ev) peak = Math.max(peak, n += e[1]);
+  const all = rows.flatMap(r => [r.m.s, ...r.m.v]).filter(Boolean), retry = rows.reduce((x, r) => x + r.m.r, 0), fail = rows.reduce((x, r) => x + r.m.f, 0), max = Math.max(0, ...all);
+  $("#stats").innerHTML = [["시작한 학생", rows.length], ["최종 제출", rows.filter(r => r.submitted).length], ["최대 동시 접속", peak], ["평균 응답", sec(mean(all))], ["가장 느린 응답", sec(max)], ["재시도 / 실패", `${retry} / ${fail}`]].map(([a, b]) => `<div><span class="muted">${a}</span><b>${b}</b></div>`).join("");
+  $("#verdict").textContent = !rows.length ? "아직 접속한 학생이 없습니다." : !all.length ? "아직 속도 기록이 없습니다. 학생이 중간 저장을 하면 나옵니다."
+    : fail ? "저장에 실패한 기록이 있습니다. 아래 표에서 어느 반인지 확인하세요." : retry || max > 5000 ? "저장은 됐지만 느리거나 다시 시도한 학생이 있습니다. 와이파이 상태를 확인하세요." : "지금까지 접속한 학생은 모두 원활하게 저장되었습니다.";
+  $("#note").textContent = `${open ? "" : "응시가 '마감' 상태라 학생이 시작할 수 없습니다. 실제 앱의 관리자 모드에서 응시를 열어 주세요. "}실제 응시 답안 ${others}건은 이 화면에서 세지도 지우지도 않습니다.`;
+  $("#wipe").textContent = `테스트 자료 ${rows.length}건 모두 삭제`; $("#csvAll").disabled = !rows.length;
+  $("#view").innerHTML = rows.length ? `<div class="card tw"><table><tr><th>학년<th>반<th>번호<th>이름<th>상태<th>작성<th>시작 시각<th>시작 응답<th>저장 평균<th>저장 최대<th>재시도<th>실패<th>이탈</tr>${rows.map(r => `<tr><td>${r.grade}<td>${r.cls}<td>${r.num}<td>${esc(r.name)}<td>${r.submitted ? '<span class="tag g">제출</span>' : '<span class="tag">접속 중</span>'}<td>${r.n}/${Q.length}<td>${esc(clock(r.s))}<td>${sec(r.m.s)}<td>${sec(mean(r.m.v))}<td>${sec(Math.max(0, ...r.m.v))}<td>${+r.m.r || 0}<td>${+r.m.f ? `<span class="tag r">${+r.m.f}</span>` : 0}<td>${+r.outs || 0}</tr>`).join("")}</table></div>` : "";
+}
+async function act(f) { try { await f(); } catch (x) { toast("처리하지 못했습니다. (" + (x.code || x.message) + ")"); } }
+$("#refresh").onclick = () => act(async () => { await load(); toast("최신 자료를 불러왔습니다."); });
+$("#wipe").onclick = async () => {
+  if (!await ask("테스트 자료를 삭제할까요?", `테스트 답안 ${rows.length}건과 차지한 번호를 지웁니다. 되돌릴 수 없습니다.\n실제 응시 답안은 지우지 않습니다.`, "모두 삭제")) return;
+  act(async () => {
+    const [r, s] = await Promise.all([net(() => getDocs(collection(A.db, RESP))), net(() => getDocs(collection(A.db, SLOT)))]);
+    const x = [...r.docs.filter(d => TEST(d.id)).map(d => doc(A.db, RESP, d.id)), ...s.docs.filter(d => TEST(String(d.data().code))).map(d => doc(A.db, SLOT, d.id))];
+    for (let i = 0; i < x.length; i += 20) await Promise.all(x.slice(i, i + 20).map(q => net(() => deleteDoc(q))));
+    await load(); toast("테스트 자료를 모두 삭제했습니다.");
+  });
+};
+$("#simGo").onclick = async () => {
+  const N = +$("#simN").value, b = $("#simGo"), out = $("#simOut");
+  if (!await ask("동시 접속을 시작할까요?", `가상 학생 ${N}명이 한꺼번에 접속합니다.\n오늘 무료 사용량 중 쓰기 약 ${(N * 4).toLocaleString()}건을 씁니다.`, "시작")) return;
+  b.disabled = true; out.textContent = `${N}명이 동시에 접속하는 중입니다…`;
+  const lat = [], bad = {}, made = [], ans = JSON.stringify(Object.fromEntries(Q.map(q => [q[0], "가상답안"]))); let ok = 0, retry = 0; const T = performance.now();
+  await Promise.all(Array.from({ length: N }, async (_, i) => {
+    const id = newCode(), m = { r: 0 }, info = { grade: 1 + i % 3, cls: 14 + (i / 3 | 0) % 2, num: 1 + (i / 6 | 0), name: "가상" + (i + 1) };
+    const d = sub => ({ ...info, answers: ans, outs: 0, outMs: 0, submitted: sub, updatedAt: serverTimestamp(), submittedAt: sub ? serverTimestamp() : null });
+    const ref = doc(db, RESP, id), step = async f => { const t = performance.now(); await net(f, m); lat.push(performance.now() - t); };
+    try {
+      made.push([id, slotOf(info)]);
+      await step(() => writeBatch(db).set(ref, { ...d(false), startedAt: serverTimestamp() }).set(doc(db, SLOT, slotOf(info)), { code: id }).commit());
+      await step(() => updateDoc(ref, d(false)));
+      await step(() => updateDoc(ref, d(true)));
+      ok++;
+    } catch (e) { const c = e.code || e.message; bad[c] = (bad[c] || 0) + 1; }
+    retry += m.r;
+  }));
+  const total = performance.now() - T, L = lat.sort((a, b) => a - b), WHY = { "permission-denied": "저장 거부(규칙 미게시, 응시 마감, 또는 이미 쓰는 번호)", "resource-exhausted": "무료 사용량 초과", unavailable: "서버 연결 실패", timeout: "응답 시간 초과" };
+  out.textContent = `결과: ${N}명 중 ${ok}명 성공${ok === N ? "" : `, ${N - ok}명 실패`}\n전체 ${sec(total)} · 요청당 평균 ${sec(mean(L))} · 느린 쪽 5% ${sec(L[Math.floor(L.length * .95)] || 0)} · 최대 ${sec(L.at(-1) || 0)} · 재시도 ${retry}회` + Object.entries(bad).map(([k, v]) => `\n실패 원인: ${WHY[k] || k} ${v}명`).join("") + "\n가상 자료를 지우는 중…";
+  let msg = "가상 자료를 모두 지웠습니다.";
+  try {
+    for (let i = 0; i < made.length; i += 20) await Promise.all(made.slice(i, i + 20).map(async ([id, sl]) => {
+      const s = await net(() => getDoc(doc(A.db, SLOT, sl))), w = writeBatch(A.db).delete(doc(A.db, RESP, id));
+      if (s.exists() && s.data().code === id) w.delete(doc(A.db, SLOT, sl));
+      await net(() => w.commit());
+    }));
+  } catch { msg = "가상 자료 일부가 남았습니다. [테스트 자료 모두 삭제]를 눌러 주세요."; }
+  out.textContent = out.textContent.replace("가상 자료를 지우는 중…", msg); b.disabled = false; act(load);
+};
+function csv(name, data) {
+  const cell = v => { let s = String(v ?? ""); if (/^[=+\-@\t]/.test(s) && typeof v !== "number") s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  const u = URL.createObjectURL(new Blob(["\ufeff" + data.map(r => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }));
+  Object.assign(document.createElement("a"), { href: u, download: name }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+$("#csvAll").onclick = () => csv("골든벨_동시접속_테스트_결과.csv", [["학년", "반", "번호", "이름", "상태", "작성", "시작 시각", "시작 응답(ms)", "저장 평균(ms)", "저장 최대(ms)", "재시도", "실패", "이탈 횟수"], ...rows.map(r => [r.grade, r.cls, r.num, r.name, r.submitted ? "제출" : "접속 중", r.n, clock(r.s), r.m.s, Math.round(mean(r.m.v)), Math.max(0, ...r.m.v), r.m.r, r.m.f, r.outs])]);
+
+// 창을 닫았다 다시 연 경우: 닫혀 있던 시간이 3초 이상이면 이탈로 기록 (새로고침은 제외)
+back(performance.timeOrigin, 3000);
+goHome();
+</script>
+</body>
+</html>
