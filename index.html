@@ -100,13 +100,16 @@ th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white
 td.w{white-space:normal;min-width:220px}
 th{font-size:13px;color:var(--sub)}
 .cls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:14px}
+.gr{margin-bottom:14px}
+.gr h3{font-size:19px;margin-bottom:6px}
+.gside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:0 32px;align-items:start}
 .cls h3{font-size:19px;margin-bottom:6px}
 .tag{font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;background:#e6eaf3;white-space:nowrap}
 .tag.g{background:#d9f0e3;color:var(--ok)}.tag.r{background:#fbe1df;color:var(--bad)}
 .notice{background:#fff7dc;border-radius:12px;padding:14px 16px;margin:14px 0}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:10px;z-index:20;max-width:90vw}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{.top,.tabs,.noprint,#toast{display:none!important}body{background:#fff}.card{break-inside:avoid;padding:8px 0}}
+@media print{.top,.tabs,.noprint,#toast{display:none!important}body{background:#fff}.card{break-inside:avoid;padding:8px 0}.gr{break-inside:auto;break-after:page}.gr:last-child{break-after:auto}.gr .tw{overflow:visible}.gr td,.gr th{padding:4px 8px}.gside{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -187,6 +190,7 @@ th{font-size:13px;color:var(--sub)}
           <button class="sm" id="refresh">새로고침</button>
           <button class="sm" id="toggleOpen"></button>
           <button class="sm" id="csvTop">반별 상위 10명 CSV</button>
+          <button class="sm" id="csvGrade">학년별 상위 CSV</button>
           <button class="sm" id="csvAll">전체 결과 CSV</button>
           <button class="sm" id="print">인쇄</button>
         </div>
@@ -194,6 +198,7 @@ th{font-size:13px;color:var(--sub)}
       <div class="notice" id="keyNotice" hidden><b>정답표가 아직 없습니다.</b> [정답표] 탭에서 정답표 파일을 올려야 채점됩니다.</div>
       <div class="tabs noprint" role="tablist">
         <button class="sm" role="tab" data-tab="top">반별 상위 10명</button>
+        <button class="sm" role="tab" data-tab="grade">학년별 상위</button>
         <button class="sm" role="tab" data-tab="all">전체 응시자</button>
         <button class="sm" role="tab" data-tab="key">정답표 · 문항 분석</button>
         <button class="sm" role="tab" data-tab="etc">자료 정리</button>
@@ -227,6 +232,8 @@ const firebaseConfig = {
 const ADMIN_EMAIL = "csms10@changshin.ms.kr"; // 관리자 구글 계정. 보안 규칙의 주소와 같아야 합니다
 const CLASS_MAX = 15, NUMBER_MAX = 50;
 const POINT = 2.5, TOP_N = 10;
+// 학년별 상위 선발: 학년 → 대상 반(1반부터 몇 반까지), 선발 인원. 컷과 같은 점수는 인원을 넘어도 모두 포함
+const GRADE_TOP = { 1: { cls: 3, n: 30 }, 2: { cls: 3, n: 30 }, 3: { cls: 4, n: 40 } };
 const LIMIT_MS = 40 * 60 * 1000;  // 제한 시간 (바꾸면 보안 규칙의 45분도 함께 바꾸세요)
 const GRACE_MS = 5 * 60 * 1000;   // 통신 지연에 대비해 서버가 자동 제출을 더 받아 주는 시간
 const MAX_OUT = 3;                // 화면을 이 횟수만큼 벗어나면 자동 제출
@@ -670,6 +677,15 @@ function grade() {
 }
 // 동점: 상 정답 수 → 중 정답 수 → 먼저 제출한 순
 const cmp = (a, b) => b.score - a.score || b.lv.상 - a.lv.상 || b.lv.중 - a.lv.중 || (a.t || Infinity) - (b.t || Infinity) || a.num - b.num;
+// 학년별 상위: 점수순. 같은 점수는 같은 순위, 표시는 반·번호 순
+function grades() {
+  return Object.entries(GRADE_TOP).map(([g, { cls, n }]) => {
+    const all = rows.filter(r => r.grade === +g && r.cls <= cls && r.first && (r.done || incl)).sort((a, b) => b.score - a.score || a.cls - b.cls || a.num - b.num);
+    const cut = all.length ? all[Math.min(n, all.length) - 1].score : 0, top = all.filter(r => r.score >= cut);
+    top.forEach(r => r.gr = all.findIndex(x => x.score === r.score) + 1);
+    return { g: +g, cls, n, all, cut, top };
+  });
+}
 function classes() {
   const g = {};
   for (const r of rows) if (r.first && (r.done || incl)) (g[r.grade * 100 + r.cls] ??= []).push(r);
@@ -682,13 +698,21 @@ function render() {
   const sub = rows.filter(r => r.done), avg = sub.length ? (sub.reduce((s, r) => s + r.score, 0) / sub.length).toFixed(1) : "-";
   $("#stats").innerHTML = [["응시 시작", rows.length], ["제출 완료", sub.length], ["작성 중", rows.length - sub.length], ["제출자 평균", KEY ? avg : "-"], ["응시 상태", open ? "진행 중" : "마감"]].map(([a, b]) => `<div><span class="muted">${a}</span><b>${b}</b></div>`).join("");
   $("#toggleOpen").textContent = open ? "응시 마감하기" : "응시 다시 열기";
-  $("#keyNotice").hidden = !!KEY; $("#csvTop").disabled = $("#csvAll").disabled = !KEY;
+  $("#keyNotice").hidden = !!KEY; $("#csvTop").disabled = $("#csvGrade").disabled = $("#csvAll").disabled = !KEY;
   $$("[data-tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
   const v = $("#view");
   if (tab === "top") {
     const c = classes();
     v.innerHTML = `<p class="muted" style="margin-bottom:10px">동점이면 상 → 중 난이도를 많이 맞힌 학생, 그래도 같으면 먼저 제출한 학생이 앞섭니다. <label class="noprint" style="white-space:nowrap"><input type="checkbox" id="incl" ${incl ? "checked" : ""}> 작성 중인 답안도 포함</label></p>` +
       (!KEY ? "" : c.length ? `<div class="cls">${c.map(x => `<section class="card"><h3>${x.name} <span class="muted">${x.all.length}명</span></h3><div class="tw"><table><tr><th>순위<th>번호<th>이름<th>점수<th>하<th>중<th>상<th>이탈<th>제출</tr>${x.top.map((r, i) => `<tr><td><b>${i + 1}</b><td>${r.num}<td>${esc(r.name)}<td><b>${r.score}</b><td>${r.lv.하}<td>${r.lv.중}<td>${r.lv.상}<td>${r.outs ? `<span class="tag r">${r.outs}회</span>` : "-"}<td>${r.t ? esc(hhmm(r.t)) + (r.exp ? " (시간 종료)" : "") : '<span class="tag r">작성 중</span>'}</tr>`).join("")}</table></div>${x.tie ? `<p class="muted" style="margin-top:8px">10위와 점수가 같은데 순위 밖인 학생이 ${x.tie}명 있습니다.</p>` : ""}</section>`).join("")}</div>` : `<div class="card">아직 제출한 학생이 없습니다.</div>`);
+    $("#incl").onchange = e => { incl = e.target.checked; render(); };
+  } else if (tab === "grade") {
+    v.innerHTML = `<p class="muted noprint" style="margin-bottom:10px">점수만으로 뽑으며, 컷과 점수가 같은 학생은 정한 인원을 넘어도 모두 포함합니다. <label style="white-space:nowrap"><input type="checkbox" id="incl" ${incl ? "checked" : ""}> 작성 중인 답안도 포함</label></p>` +
+      (!KEY ? "" : grades().map(x => {
+        const half = Math.ceil(x.top.length / 2), tb = l => `<table><tr><th>순위<th>반<th>번호<th>이름<th>점수</tr>${l.map(r => `<tr><td><b>${r.gr}</b><td>${r.cls}<td>${r.num}<td>${esc(r.name)}${r.done ? "" : ' <span class="tag r">작성 중</span>'}<td><b>${r.score}</b></tr>`).join("")}</table>`;
+        return `<section class="card gr"><h3>${x.g}학년 상위 ${x.n}명 <span class="muted">1~${x.cls}반 ${x.all.length}명 중</span></h3>` + (x.top.length
+          ? `<p style="margin-bottom:10px"><b>선발 ${x.top.length}명 · 컷 ${x.cut}점</b>${x.top.length > x.n ? ` <span class="muted">(컷 동점자 포함으로 ${x.top.length - x.n}명 추가)</span>` : ""}</p><div class="gside">${tb(x.top.slice(0, half))}${x.top.length > 1 ? tb(x.top.slice(half)) : ""}</div>` : "<p>아직 제출한 학생이 없습니다.</p>") + "</section>";
+      }).join(""));
     $("#incl").onchange = e => { incl = e.target.checked; render(); };
   } else if (tab === "all") {
     const l = [...rows].sort((a, b) => a.grade - b.grade || a.cls - b.cls || a.num - b.num);
@@ -725,7 +749,7 @@ async function remove(r) {
 async function act(f) { try { await f(); } catch (x) { toast("처리하지 못했습니다. (" + (x.code || x.message) + ")"); } }
 $$("[data-tab]").forEach(b => b.onclick = () => { tab = b.dataset.tab; render(); });
 $("#refresh").onclick = () => act(async () => { await load(); toast("최신 자료를 불러왔습니다."); });
-$("#print").onclick = () => { tab = "top"; render(); print(); };
+$("#print").onclick = () => { if (tab !== "grade") { tab = "top"; render(); } print(); };
 $("#toggleOpen").onclick = async () => {
   if (await ask(open ? "응시를 마감할까요?" : "응시를 다시 열까요?", open ? "마감하면 학생이 저장도 제출도 할 수 없습니다." : "학생이 다시 응시하고 제출할 수 있습니다.", open ? "마감" : "열기"))
     act(async () => { await net(() => setDoc(doc(A.db, CONF, "exam"), { open: !open })); await load(); });
@@ -743,6 +767,7 @@ function csv(name, data) {
   Object.assign(document.createElement("a"), { href: u, download: name }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
 }
 $("#csvTop").onclick = () => csv("골든벨_예선_반별_상위10명.csv", [["학년", "반", "순위", "번호", "이름", "점수", "하", "중", "상", "이탈 횟수", "이탈 시간(초)", "제출 시각"], ...classes().flatMap(c => c.top.map((r, i) => [r.grade, r.cls, i + 1, r.num, r.name, r.score, r.lv.하, r.lv.중, r.lv.상, r.outs, Math.round(r.outMs / 1000), when(r.t) || "작성 중"]))]);
+$("#csvGrade").onclick = () => csv("골든벨_예선_학년별_상위.csv", [["학년", "순위", "반", "번호", "이름", "점수"], ...grades().flatMap(x => x.top.map(r => [r.grade, r.gr, r.cls, r.num, r.name, r.score]))]);
 $("#csvAll").onclick = () => csv("골든벨_예선_전체_결과.csv", [["학년", "반", "번호", "이름", "상태", "비고", "점수", "하", "중", "상", "이탈 횟수", "이탈 시간(초)", "제출 시각", ...Q.map(q => q[0] + "번")], ...[...rows].sort((a, b) => a.grade - b.grade || a.cls - b.cls || a.num - b.num).map(r => [r.grade, r.cls, r.num, r.name, r.submitted ? (r.outs >= MAX_OUT ? "이탈 자동 제출" : "제출") : r.exp ? "시간 종료" : "작성 중", r.dup ? (r.first ? "중복" : "중복·순위 제외") : "", r.score, r.lv.하, r.lv.중, r.lv.상, r.outs, Math.round(r.outMs / 1000), when(r.t), ...Q.map(q => r.a[q[0]] || "")])]);
 
 // 창을 닫았다 다시 연 경우: 닫혀 있던 시간이 3초 이상이면 이탈로 기록 (새로고침은 제외)
